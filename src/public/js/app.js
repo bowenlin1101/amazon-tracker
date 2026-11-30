@@ -45,12 +45,27 @@ async function route() {
   }
 }
 
+function setToday(iso) {
+  state.lookups.today = iso;
+  document.getElementById('today').textContent = `Today: ${fmtDate(iso)}`;
+}
+
 async function start() {
   initSqlPanel();
   document.getElementById('resetBtn').onclick = async (e) => {
     if (!confirm('Reload the database from the dump? Everything changed in this demo will be undone.')) return;
     const done = await attempt(() => api.post('/api/reset', {}, 'Reset demo data'), e.currentTarget);
-    if (done) { state.cart = {}; toast('Database reloaded from the dump.'); route(); }
+    if (done) { state.cart = {}; setToday(done.today); toast('Database reloaded from the dump.'); route(); }
+  };
+  // Next day: the server does one day of work (stock arrives, orders ship,
+  // packages are delivered, stock is reordered) and moves "today" forward.
+  document.getElementById('nextDayBtn').onclick = async (e) => {
+    const r = await attempt(() => api.post('/api/simulate/next-day', {}, 'Next day'), e.currentTarget);
+    if (!r) return;
+    setToday(r.today);
+    toast(`${fmtDate(r.today)}: ${r.arrived} stock deliveries arrived, ${r.shipped} orders shipped in ${r.shipments} shipments, `
+      + `${r.delivered} packages delivered, ${r.restocks} products reordered. ${r.statuses.Processing || 0} orders still waiting.`);
+    route();
   };
   try {
     state.lookups = await api.get('/api/lookups', 'Load dropdown values');

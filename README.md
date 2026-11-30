@@ -31,8 +31,11 @@ Other settings, all optional:
 - `DB_NAME` (default `amazon_tracker`)
 - `PORT` (default `3000`)
 
-The data is a snapshot taken on **2026-11-19**, so the app treats that day as
-"today". New orders are placed on it, and statuses and late deliveries are
+The data is a snapshot taken on **2026-11-19**, so the app starts on that day.
+**Next day ›** in the top bar moves forward one day at a time (see
+`src/routes/simulate.js`). The fixed travel times are:
+- inventory: truck 3 days, air 5, sea 30;
+- parcels: same city 0 days, same province 1, further 3. New orders are placed on it, and statuses and late deliveries are
 judged against it. **Reset demo data** in the top bar reloads the dump, which
 undoes everything done during a demo. The map needs internet access for its
 background tiles.
@@ -42,7 +45,8 @@ background tiles.
 ```
 dump/amazon_tracker_dump.sql   tables, data, 6 triggers, 2 views
 src/server.js                  Express app: static pages + /api
-src/config.js                  database settings and "today"
+src/config.js                  database settings and the starting date
+src/clock.js                   the app's current date (moved by Next day)
 src/db/pool.js                 connection pool; logs every statement it runs
 src/db/reset.js, loadSql.js    rebuild the database from the dump
 src/routes/common.js           input validation, readable SQL errors
@@ -50,6 +54,7 @@ src/routes/buyer.js            Buyer API
 src/routes/seller.js           Seller API
 src/routes/operations.js       Operations API
 src/routes/map.js              Map API
+src/routes/simulate.js         Next day: one day of arrivals, shipping, deliveries, restocking
 src/routes/meta.js             pickers, dropdown values, tracking, reset
 src/public/                    the web pages (plain JavaScript, no build step)
   js/views/buyer.js, seller.js, ops.js, map.js   one file per view
@@ -84,6 +89,7 @@ see that the action worked.
 | 19 | Operations | **Warehouse inventory** and **clear empty slots** | Query, DELETE | Aggregated derived table of units on the way; `DELETE` with correlated `NOT EXISTS` | Summary counts |
 | 20 | Map | **Supply network** | Query | `GROUP BY` origin/destination over all inventory shipments | Map |
 | 21 | Map | **Order journey:** factory → warehouse(s) → customer, with a timeline | Query (repeated per hop) | Follows inbound shipments backwards to the factory purchase | Map and timeline |
+| 22 | All | **Next day:** moves "today" forward and does that day's work: stock arrives, waiting orders ship from the closest warehouse that has everything (within each warehouse's daily capacity), packages are delivered, and products that block orders are reordered from a factory | UPDATE (multi-table), INSERT, transaction | Multi-table `UPDATE … JOIN` with `DATE_ADD` and `CASE` travel times; relational division per order; all 6 triggers fire | The summary message; statuses, stock and the map dot all change |
 
 Errors never stop the app. Invalid input is rejected with a message before it
 reaches the database, for example:
@@ -112,4 +118,7 @@ The database's own rules are also shown as messages:
    **Delivery performance** (Canpar and Canada Post are late more often).
 6. **Map.** The network, then order **#5461** (China, India and Taiwan →
    Quebec City) and **#5525** (in transit, estimated position).
-7. **Reset demo data.**
+7. **Next day.** Place an order, then click **Next day ›** a few times. The
+   summary says what happened; the order ships by itself, its dot moves along
+   the map, and it is delivered a few days later.
+8. **Reset demo data.**

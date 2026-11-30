@@ -55,8 +55,9 @@ export function badge(text, cls) {
 export function toast(message, kind = 'ok') {
   const el = h('div', { class: `toast ${kind}`, role: kind === 'error' ? 'alert' : 'status' }, message);
   document.getElementById('toasts').append(el);
-  setTimeout(() => el.classList.add('leaving'), kind === 'error' ? 6000 : 3500);
-  setTimeout(() => el.remove(), kind === 'error' ? 6400 : 3900);
+  const ms = kind === 'error' || message.length > 120 ? 7000 : 3500;
+  setTimeout(() => el.classList.add('leaving'), ms);
+  setTimeout(() => el.remove(), ms + 400);
 }
 
 // Runs an async action, shows its error as a toast, never throws.

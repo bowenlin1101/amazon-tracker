@@ -148,9 +148,11 @@ async function journey(side, orderID) {
     if (delivered) {
       events.push({ when: o.actualDeliveryDate, kind: 'done', title: 'Delivered', sub: o.actualDeliveryDate > o.estimatedDeliveryDate ? `late: expected ${fmtDate(o.estimatedDeliveryDate)}` : `on time (expected ${fmtDate(o.estimatedDeliveryDate)})` });
     } else {
-      // estimated position: how far along the last leg it should be by now
-      const total = Math.max(daysBetween(o.timeSent, o.estimatedDeliveryDate), 0.5);
-      const f = Math.min(0.92, Math.max(0.08, daysBetween(o.timeSent, d.today) / total));
+      // estimated position: how far along the last leg it should be by now,
+      // using the same travel times as the day simulation (routes/simulate.js):
+      // same city 0 days, same province 1, further 3
+      const travel = o.warehouseCity === o.city ? 0.5 : o.warehouseProvince === o.province ? 1 : 3;
+      const f = Math.min(0.92, Math.max(0.08, daysBetween(o.timeSent, d.today) / travel));
       const est = [w[0] + (customer[0] - w[0]) * f, w[1] + (customer[1] - w[1]) * f];
       L.marker(est, { icon: L.divIcon({ className: '', iconSize: [18, 18], html: '<div class="mk-pulse" style="width:18px;height:18px"></div>' }) })
         .bindTooltip(`Estimated position (${Math.round(f * 100)}% of the way)`, { permanent: true, direction: 'top', offset: [0, -10] }).addTo(map);

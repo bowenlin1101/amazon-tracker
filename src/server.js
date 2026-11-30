@@ -13,10 +13,29 @@ app.use('/api/buyer', require('./routes/buyer'));
 app.use('/api/seller', require('./routes/seller'));
 app.use('/api/ops', require('./routes/operations'));
 app.use('/api/map', require('./routes/map'));
+app.use('/api/simulate', require('./routes/simulate'));
 
 app.use('/api', (req, res) => res.status(404).json({ error: 'Unknown API route.', sql: [] }));
 
-app.listen(config.port, () => {
+// If days were simulated before a restart, carry on from the latest date in
+// the data (the day simulation writes shipments and purchases dated "today").
+async function resumeClock() {
+  const clock = require('./clock');
+  const { pool } = require('./db/pool');
+  try {
+    const [[row]] = await pool.query(`
+      SELECT GREATEST(COALESCE((SELECT MAX(DATE(timeSent)) FROM OrderShipment), '1970-01-01'),
+                      COALESCE((SELECT MAX(purchaseDate) FROM SourcingPurchase), '1970-01-01'),
+                      COALESCE((SELECT MAX(orderDate) FROM Orders), '1970-01-01')) AS latest`);
+    if (row.latest > config.today) clock.set(String(row.latest).slice(0, 10));
+  } catch {
+    // database not loaded yet: keep the snapshot date
+  }
+  return clock.today();
+}
+
+app.listen(config.port, async () => {
+  const today = await resumeClock();
   console.log(`Amazon package tracker running at http://localhost:${config.port}`);
-  console.log(`Database ${config.db.user}@${config.db.host}:${config.db.port}/${config.db.database}, today = ${config.today}`);
+  console.log(`Database ${config.db.user}@${config.db.host}:${config.db.port}/${config.db.database}, today is ${today}`);
 });

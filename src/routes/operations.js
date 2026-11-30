@@ -17,9 +17,9 @@ const ORDER_TOTALS = `
   GROUP BY o.orderID, o.orderDate, o.province, o.shipmentID, dt.shippingFee`;
 
 // Sales and Performance Reports, filtered by date range and province.
-router.get('/reports', route(async (req, { q }) => {
+router.get('/reports', route(async (req, { q, today }) => {
   const from = date(req.query.from, 'From date') || '2025-01-01';
-  const to = date(req.query.to, 'To date') || '2026-11-19';
+  const to = date(req.query.to, 'To date') || today;
   const province = text(req.query.province, 'Province', { optional: true, max: 10 });
   if (from > to) throw bad('From date is after To date.');
   const f = [from, to, province, province];

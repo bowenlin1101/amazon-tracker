@@ -1,7 +1,7 @@
 // Helpers shared by every route: request handling, input validation and
 // turning database errors into messages the user can read.
 const { newLog, withConnection, withTransaction } = require('../db/pool');
-const config = require('../config');
+const clock = require('../clock');
 
 class HttpError extends Error {
   constructor(status, message) {
@@ -19,18 +19,24 @@ function route(handler) {
   return async (req, res) => {
     const log = newLog();
     const ctx = {
-      today: config.today,
+      today: clock.today(),
       q: (sql, params) => withConnection(log, (q) => q(sql, params)),
       tx: (fn) => withTransaction(log, fn),
     };
     try {
       const data = await handler(req, ctx);
-      res.json({ data, sql: log });
+      res.json({ data, sql: ctx.logLimit ? shorten(log, ctx.logLimit) : log });
     } catch (err) {
       res.status(statusFor(err)).json({ error: messageFor(err), sql: log });
       if (statusFor(err) >= 500) console.error(err);
     }
   };
+}
+
+// Keep the first statements of a long log and say how many were left out.
+function shorten(log, limit) {
+  if (log.length <= limit) return log;
+  return [...log.slice(0, limit), { sql: `-- … and ${log.length - limit} more statements` }];
 }
 
 function statusFor(err) {

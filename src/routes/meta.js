@@ -3,6 +3,7 @@
 const express = require('express');
 const { route, bad, text } = require('./common');
 const { resetDatabase } = require('../db/reset');
+const clock = require('../clock');
 
 const router = express.Router();
 
@@ -89,7 +90,8 @@ router.get('/track', route(async (req, { q }) => {
 // Rebuild the database from the dump (undo everything done in a demo).
 router.post('/reset', route(async () => {
   const statements = await resetDatabase();
-  return { statements };
+  clock.reset();                    // back to the snapshot date
+  return { statements, today: clock.today() };
 }));
 
 module.exports = router;
