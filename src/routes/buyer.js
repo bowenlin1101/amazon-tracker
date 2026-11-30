@@ -269,13 +269,13 @@ router.get('/:cid/orders', route(async (req, { q }) => {
 
   if (orders.length) {
     const lines = await q(`
-      SELECT oc.orderID, oc.productID, p.productName, oc.quantity, oc.unitPriceAtPurchase,
+      SELECT oc.orderID, oc.productID, p.productName, p.category, p.brand, oc.quantity, oc.unitPriceAtPurchase,
              COALESCE(SUM(r.refundQuantity), 0) AS refunded
       FROM OrderContains oc
       JOIN Product p ON p.productID = oc.productID
       LEFT JOIN Refund r ON r.orderID = oc.orderID AND r.productID = oc.productID
       WHERE oc.orderID IN (?)
-      GROUP BY oc.orderID, oc.productID, p.productName, oc.quantity, oc.unitPriceAtPurchase
+      GROUP BY oc.orderID, oc.productID, p.productName, p.category, p.brand, oc.quantity, oc.unitPriceAtPurchase
       ORDER BY p.productName`, [orders.map((o) => o.orderID)]);
     for (const o of orders) {
       o.lines = lines.filter((l) => l.orderID === o.orderID);
@@ -352,7 +352,7 @@ router.get('/:cid/recommendations', route(async (req, { q, today }) => {
   const cid = int(req.params.cid, 'Customer ID');
   await requireCustomer(q, cid);
   const fromHistory = await q(`
-    SELECT p.productID, p.productName, p.category, p.listingPrice, SUM(oc.quantity) AS unitsSold,
+    SELECT p.productID, p.productName, p.category, p.brand, p.listingPrice, SUM(oc.quantity) AS unitsSold,
            MAX(av.available) AS available
     FROM ActiveProductCatalog p
     JOIN OrderContains oc ON oc.productID = p.productID
@@ -366,11 +366,11 @@ router.get('/:cid/recommendations', route(async (req, { q, today }) => {
       AND NOT EXISTS (SELECT 1 FROM Orders o3
                       JOIN OrderContains oc3 ON oc3.orderID = o3.orderID
                       WHERE o3.customerID = ? AND oc3.productID = p.productID)
-    GROUP BY p.productID, p.productName, p.category, p.listingPrice
+    GROUP BY p.productID, p.productName, p.category, p.brand, p.listingPrice
     ORDER BY unitsSold DESC
-    LIMIT 6`, [cid, cid]);
+    LIMIT 5`, [cid, cid]);
   const nearby = await q(`
-    SELECT p.productID, p.productName, p.category, p.listingPrice,
+    SELECT p.productID, p.productName, p.category, p.brand, p.listingPrice,
            COUNT(DISTINCT o.orderID) AS ordersNearby, MIN(o.province) AS province,
            MAX(av.available) AS available
     FROM Orders o
@@ -381,9 +381,9 @@ router.get('/:cid/recommendations', route(async (req, { q, today }) => {
       AND o.orderDate >= DATE_SUB(?, INTERVAL 90 DAY)
       AND o.province IN (SELECT a.province FROM CustomerAddress a WHERE a.customerID = ?)
       AND o.customerID <> ?
-    GROUP BY p.productID, p.productName, p.category, p.listingPrice
+    GROUP BY p.productID, p.productName, p.category, p.brand, p.listingPrice
     ORDER BY ordersNearby DESC, p.productID
-    LIMIT 6`, [today, cid, cid]);
+    LIMIT 5`, [today, cid, cid]);
   return { fromHistory, nearby };
 }));
 
