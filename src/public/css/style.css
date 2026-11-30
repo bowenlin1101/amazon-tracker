@@ -130,6 +130,7 @@ form.row .input { flex: 1; }
 .table-wrap { overflow: auto; border: 1px solid var(--line); border-radius: 8px; }
 .table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .table th { position: sticky; top: 0; background: var(--surface-2); text-align: left; font-size: 12px; color: var(--muted); font-weight: 600; padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.table td.nowrap { white-space: nowrap; }
 .table td { padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: middle; }
 .table tr:last-child td { border-bottom: 0; }
 .table th.right, .table td.right { text-align: right; }
@@ -173,7 +174,7 @@ form.row .input { flex: 1; }
 .bars rect:hover { opacity: .75; }
 .chart-axis { display: flex; font-size: 10px; color: var(--muted); }
 .chart-axis span { text-align: center; overflow: hidden; white-space: nowrap; }
-.chart-max { position: absolute; top: 0; right: 0; }
+.chart-max { text-align: right; margin-top: -4px; }
 .rank { display: flex; flex-direction: column; gap: 6px; }
 .rank-row { display: grid; grid-template-columns: minmax(120px, 1.4fr) 2fr 90px; gap: 10px; align-items: center; font-size: 13px; }
 .rank-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

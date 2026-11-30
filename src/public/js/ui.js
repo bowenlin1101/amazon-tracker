@@ -154,9 +154,9 @@ export function barChart(rows, { label, value, format = num, height = 160, color
     </svg>`;
   const step = Math.ceil(rows.length / 8);
   return h('div', { class: 'chart' },
+    h('div', { class: 'chart-max muted small' }, `highest: ${format(max)}`),
     h('div', { class: 'chart-plot', style: { height: `${height}px` }, html: svg }),
-    h('div', { class: 'chart-axis' }, rows.map((r, i) => h('span', { style: { width: `${w}%` } }, i % step === 0 ? label(r) : ''))),
-    h('div', { class: 'chart-max muted small' }, `max ${format(max)}`));
+    h('div', { class: 'chart-axis' }, rows.map((r, i) => h('span', { style: { width: `${w}%` } }, i % step === 0 ? label(r) : ''))));
 }
 
 // Horizontal bars for ranked lists.
