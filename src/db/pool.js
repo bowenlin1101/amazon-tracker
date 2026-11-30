@@ -1,0 +1,67 @@
+// Database access. Every statement goes through run(), which times it and
+// records it, so each API response can show the SQL that produced it.
+const mysql = require('mysql2/promise');
+const config = require('../config');
+
+const pool = mysql.createPool({
+  ...config.db,
+  dateStrings: true,        // keep DATE / DATETIME as 'YYYY-MM-DD' strings
+  decimalNumbers: true,     // DECIMAL columns come back as numbers
+  connectionLimit: 10,
+});
+
+// A log collects the statements run while handling one request.
+function newLog() {
+  return [];
+}
+
+async function run(conn, log, sql, params = []) {
+  const start = process.hrtime.bigint();
+  try {
+    const [rows] = await conn.query(sql, params);
+    const ms = Number(process.hrtime.bigint() - start) / 1e6;
+    log.push({
+      sql: sql.trim(),
+      params,
+      ms: Math.round(ms * 10) / 10,
+      rows: Array.isArray(rows) ? rows.length : undefined,
+      affected: Array.isArray(rows) ? undefined : rows.affectedRows,
+    });
+    return rows;
+  } catch (err) {
+    log.push({ sql: sql.trim(), params, error: err.sqlMessage || err.message });
+    throw err;
+  }
+}
+
+// Run fn(q) where q(sql, params) executes one statement on a pooled connection.
+async function withConnection(log, fn) {
+  const conn = await pool.getConnection();
+  try {
+    return await fn((sql, params) => run(conn, log, sql, params));
+  } finally {
+    conn.release();
+  }
+}
+
+// Same, inside a transaction: everything is rolled back if anything fails
+// (including a trigger that raises an error).
+async function withTransaction(log, fn) {
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    log.push({ sql: 'START TRANSACTION' });
+    const result = await fn((sql, params) => run(conn, log, sql, params));
+    await conn.commit();
+    log.push({ sql: 'COMMIT' });
+    return result;
+  } catch (err) {
+    await conn.rollback();
+    log.push({ sql: 'ROLLBACK' });
+    throw err;
+  } finally {
+    conn.release();
+  }
+}
+
+module.exports = { pool, newLog, withConnection, withTransaction };

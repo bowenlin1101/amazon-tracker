@@ -1,0 +1,16 @@
+{
+  "name": "amazon-package-tracker",
+  "version": "1.0.0",
+  "description": "SE3309 Assignment 4 - Group 15: web app for the Amazon package tracker database",
+  "main": "server.js",
+  "private": true,
+  "scripts": {
+    "start": "node server.js",
+    "reset-db": "node db/reset.js"
+  },
+  "dependencies": {
+    "express": "4.21.2",
+    "leaflet": "1.9.4",
+    "mysql2": "3.11.5"
+  }
+}
