@@ -10,6 +10,18 @@ const pool = mysql.createPool({
   connectionLimit: 10,
 });
 
+// Removes the indentation the SQL has in the source code, for display.
+function tidy(sql) {
+  const ownLine = /^\s*\n/.test(sql);    // statement starts on the line after the backtick
+  const lines = sql.replace(/^\s*\n/, '').replace(/\s+$/, '').split('\n');
+  const rest = ownLine ? lines : lines.slice(1);
+  const indents = rest.filter((l) => l.trim()).map((l) => l.match(/^ */)[0].length);
+  const cut = indents.length ? Math.min(...indents) : 0;
+  if (ownLine) return lines.map((l) => l.slice(cut)).join('\n');
+  // the first line sits right after the backtick: indent the rest a little under it
+  return [lines[0].trim(), ...lines.slice(1).map((l) => l.slice(Math.max(cut - 2, 0)))].join('\n');
+}
+
 // A log collects the statements run while handling one request.
 function newLog() {
   return [];
@@ -21,7 +33,7 @@ async function run(conn, log, sql, params = []) {
     const [rows] = await conn.query(sql, params);
     const ms = Number(process.hrtime.bigint() - start) / 1e6;
     log.push({
-      sql: sql.trim(),
+      sql: tidy(sql),
       params,
       ms: Math.round(ms * 10) / 10,
       rows: Array.isArray(rows) ? rows.length : undefined,
@@ -29,7 +41,7 @@ async function run(conn, log, sql, params = []) {
     });
     return rows;
   } catch (err) {
-    log.push({ sql: sql.trim(), params, error: err.sqlMessage || err.message });
+    log.push({ sql: tidy(sql), params, error: err.sqlMessage || err.message });
     throw err;
   }
 }

@@ -32,6 +32,7 @@ router.get('/network', route(async (req, { q }) => {
 // The journey of one order: for each product, follow the stock backwards from
 // the warehouse that shipped it - the delivery that brought it there, the one
 // before that (warehouse transfers), up to the factory and the purchase.
+// Dates are compared by day: stock that arrived on the day the order left counts.
 router.get('/order/:oid', route(async (req, { q, today }) => {
   const oid = int(req.params.oid, 'Order ID');
   const rows = await q(`
@@ -69,7 +70,7 @@ router.get('/order/:oid', route(async (req, { q, today }) => {
         JOIN Carrier cr ON cr.carrierID = s.carrierID
         LEFT JOIN Factory fa ON fa.facilityID = s.originFacilityID
         WHERE c.productID = ? AND s.destinationFacilityID = ?
-          AND s.timeArrived IS NOT NULL AND s.timeArrived <= ?
+          AND s.timeArrived IS NOT NULL AND DATE(s.timeArrived) <= DATE(?)
         ORDER BY s.timeArrived DESC
         LIMIT 1`, [line.productID, at, before]);
       if (!inbound.length) break;

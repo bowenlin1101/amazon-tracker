@@ -174,7 +174,7 @@ function checkout(rerender) {
       if (!result) return;
       ctx.state.cart = {};
       toast(`Order #${result.orderID} placed. It is now Processing.`);
-      ctx.go('buyer', `orders/${result.orderID}`);
+      ctx.go('buyer', `orders/${result.orderID}/new`);
     },
   },
   table([
@@ -197,7 +197,8 @@ function checkout(rerender) {
 // ---------------------------------------------------------------- orders
 function orders(main) {
   const list = h('div', {}, loading());
-  const highlight = Number(ctx.arg) || null;
+  const highlight = parseInt(ctx.arg, 10) || null;
+  const justPlaced = /\/new$/.test(ctx.arg || '');
   const form = h('form', { class: 'filters', onsubmit: (e) => { e.preventDefault(); load(); } },
     field('From', input({ type: 'date', name: 'from' })),
     field('To', input({ type: 'date', name: 'to' })),
@@ -209,7 +210,7 @@ function orders(main) {
     mount(list, loading());
     const rows = await attempt(() => api.get(`/api/buyer/${ctx.state.customerID}/orders${qs(formData(form))}`, 'Order history'));
     if (!rows) return mount(list, empty('Could not load orders.'));
-    mount(list, rows.length ? rows.map((o) => orderCard(o, o.orderID === highlight, load)) : empty('No orders match these filters.'));
+    mount(list, rows.length ? rows.map((o) => orderCard(o, o.orderID === highlight, load, justPlaced)) : empty('No orders match these filters.'));
     const hl = list.querySelector('.order.highlight');
     if (hl) hl.scrollIntoView({ block: 'center', behavior: 'smooth' });
   }
@@ -217,13 +218,13 @@ function orders(main) {
   load();
 }
 
-function orderCard(o, highlighted, reload) {
+function orderCard(o, highlighted, reload, justPlaced) {
   const refundBox = h('div', {});
   const canRefund = o.status === 'Delivered' && o.refundState !== 'Refunded';
   return h('article', { class: `order ${highlighted ? 'highlight' : ''}` },
     h('div', { class: 'order-head' },
       h('div', {},
-        h('div', { class: 'row gap-s' }, h('strong', {}, `Order #${o.orderID}`), badge(o.status), o.refundState ? badge(o.refundState) : null, highlighted ? badge('Just placed', 'violet') : null),
+        h('div', { class: 'row gap-s' }, h('strong', {}, `Order #${o.orderID}`), badge(o.status), o.refundState ? badge(o.refundState) : null, highlighted && justPlaced ? badge('Just placed', 'violet') : null),
         h('div', { class: 'muted small' }, `${fmtDate(o.orderDate)} · ${o.deliveryTier} · to ${o.street}, ${o.city} ${o.province} ${o.postalCode}`)),
       h('div', { class: 'right' },
         h('div', { class: 'strong' }, money(o.orderTotal)),
