@@ -23,7 +23,9 @@ export function saveState() {
 }
 
 export function go(view, section) {
-  location.hash = `#/${view}${section ? `/${section}` : ''}`;
+  const hash = `#/${view}${section ? `/${section}` : ''}`;
+  if (location.hash === hash) route();      // same page: render it again with fresh data
+  else location.hash = hash;
 }
 
 function parseHash() {
