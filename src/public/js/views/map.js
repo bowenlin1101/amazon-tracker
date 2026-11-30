@@ -2,6 +2,7 @@
 // and the stock flowing between them) and the journey of one order.
 import { api } from '../api.js';
 import { place } from '../cities.js';
+import { productPic } from '../art.js';
 import { h, mount, num, fmtDate, fmtDateTime, badge, attempt, card, cardHead, loading, empty, input } from '../ui.js';
 
 const PRODUCT_COLORS = ['#e8590c', '#2b8a3e', '#7048e8', '#c2255c', '#1971c2', '#e67700'];
@@ -31,7 +32,7 @@ export async function render(app, c) {
 
 function lookupBox(current) {
   const box = input({ placeholder: 'Order ID', type: 'number', min: 1, value: current || '' });
-  return card(cardHead('Trace an order', 'Follow an order\'s products from the factory to the customer.'),
+  return card(cardHead('Trace an order', 'From the factory to the customer.'),
     h('form', { class: 'row gap-s', onsubmit: (e) => { e.preventDefault(); if (box.value) ctx.go('map', `order/${box.value}`); } },
       box, h('button', { class: 'btn', type: 'submit' }, 'Trace')),
     h('div', { class: 'legend' }, EXAMPLES.map((x) => h('a', { href: `#/map/order/${x.id}` }, `#${x.id} – ${x.label}`))));
@@ -80,7 +81,7 @@ async function network(side) {
   const totalShipments = d.flows.reduce((s, f) => s + f.shipments, 0);
   mount(side,
     lookupBox(),
-    card(cardHead('Supply network', 'Every inventory shipment in the database, grouped by origin and destination.'),
+    card(cardHead('Supply network', 'Every shipment between facilities.'),
       h('div', { class: 'legend' },
         h('div', {}, h('span', { class: 'sq', style: { background: '#c92a2a' } }), `Factory (${factories.length}, in ${countries.length} countries)`),
         h('div', {}, h('span', { class: 'dot', style: { background: '#1f5fbf' } }), `Warehouse (${d.facilities.length - factories.length}), size = units in stock`),
@@ -180,10 +181,12 @@ async function journey(side, orderID) {
     lookupBox(orderID),
     card(cardHead(`Order #${o.orderID}`, `${o.deliveryTier} to ${o.city}, ${o.province}`, badge(o.status)),
       positionNote ? h('p', { class: 'small' }, positionNote) : null,
-      h('div', { class: 'legend' }, d.lines.map((l) => h('div', {},
-        h('span', { class: 'sq', style: { background: l.color } }),
-        `${l.quantity} × ${l.productName}`,
-        l.legs.length ? h('span', { class: 'muted' }, ` · ${l.legs.length} leg${l.legs.length > 1 ? 's' : ''}`) : null))),
+      h('div', { class: 'col', style: { gap: '8px' } }, d.lines.map((l) => h('div', { class: 'with-pic' },
+        productPic(l, 'sm'),
+        h('div', { style: { flex: 1 } },
+          h('div', { class: 'small strong' }, `${l.quantity} × ${l.productName}`),
+          h('div', { class: 'muted small' }, l.legs.length ? `${l.legs.length} leg${l.legs.length > 1 ? 's' : ''} on the map` : 'route not traced')),
+        h('span', { style: { width: '22px', height: '5px', borderRadius: '3px', background: l.color } })))),
       h('div', { class: 'row gap-s' },
         h('button', { class: 'btn ghost small', onclick: () => ctx.go('buyer', `track/${o.orderID}`) }, 'Tracking page'),
         h('button', { class: 'btn ghost small', onclick: () => ctx.go('map') }, 'Whole network'))),

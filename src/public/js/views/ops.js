@@ -1,6 +1,7 @@
 // Operations view (staff and managers): reports, delivery performance,
 // at-risk packages, fulfilling orders, deliveries, receiving stock, inventory.
 import { api, qs } from '../api.js';
+import { productPic, brandOf } from '../art.js';
 import {
   h, mount, money, num, fmtDate, fmtDateTime, badge, toast, attempt, card, cardHead, loading, empty,
   field, input, select, formData, table, sectionNav, barChart, rankBars, stat,
@@ -55,17 +56,17 @@ function reports(main) {
         stat('Range', `${fmtDate(r.from)} – ${fmtDate(r.to)}`, r.province ? `province ${r.province}` : 'all provinces')),
       card('Total revenue per month', barChart(r.monthly, { label: (m) => m.month.slice(2), value: (m) => m.revenue, format: money })),
       h('div', { class: 'grid2' },
-        card(cardHead('Average order value per province', 'Orders are totalled in a derived table, then averaged per province.'),
+        card(cardHead('Average order value by province'),
           table([
             { label: 'Province', key: 'province' },
             { label: 'Orders', align: 'right', render: (p) => num(p.orders) },
             { label: 'Revenue', align: 'right', render: (p) => money(p.revenue) },
             { label: 'Avg order', align: 'right', render: (p) => money(p.avgOrderValue) },
           ], r.byProvince)),
-        card(cardHead('Best-selling product per category', 'Units >= ALL other products in the same category (WITH … ALL).'),
+        card(cardHead('Best seller in each category'),
           table([
             { label: 'Category', key: 'category' },
-            { label: 'Product', key: 'productName' },
+            { label: 'Product', render: (b) => h('div', { class: 'with-pic' }, productPic({ ...b, brand: brandOf(b.productName) }, 'xs'), b.productName) },
             { label: 'Units', align: 'right', render: (b) => num(b.units) },
             { label: 'Revenue', align: 'right', render: (b) => money(b.revenue) },
           ], r.bestSellers))),
@@ -73,7 +74,7 @@ function reports(main) {
         card('Revenue per supplier (top 10)', rankBars(r.bySupplier, { label: (s) => s.supplierName, value: (s) => s.revenue, format: money })),
         card('Busiest warehouses (orders fulfilled)', rankBars(r.busiestWarehouses, { label: (w) => w.facilityName, value: (w) => w.ordersFulfilled, color: 'var(--blue)' }))));
   }
-  mount(main, card(cardHead('Sales and performance reports', 'Summary tables combining orders, products, suppliers and warehouses. Filter by date range and region.'), form), out);
+  mount(main, card(cardHead('Sales reports', 'Choose a date range and region.'), form), out);
   load();
 }
 
@@ -90,11 +91,11 @@ async function delivery(main) {
     { label: '', render: (x) => (x.aboveAverage ? badge('Above average', 'red') : badge('OK', 'green')) },
   ], rows);
   mount(main,
-    card(cardHead('Delivery tiers', 'Shipping fee, promised days, average days to deliver and the share delivered on or before the estimate.'),
+    card(cardHead('Delivery speed', 'How often each tier arrives by its promised date.'),
       h('div', { class: 'stats' }, r.tiers.map((t) => stat(t.deliveryTier, `${t.pctOnTime}% on time`, `${money(t.shippingFee)} · promised ${t.promisedDays}d · actual ${t.avgDaysToDeliver}d avg · ${num(t.delivered)} delivered`)))),
     h('div', { class: 'grid2' },
-      card(cardHead('Late deliveries by carrier', `Compared with the overall late rate of ${r.overallPctLate}% (a scalar subquery).`), lateTable(r.carriers, 'carrierName', 'Carrier')),
-      card(cardHead('Late deliveries by warehouse', 'The 12 warehouses with the highest late rate.'), lateTable(r.warehouses, 'facilityName', 'Warehouse'))));
+      card(cardHead('Late deliveries by carrier', `Overall, ${r.overallPctLate}% of deliveries are late.`), lateTable(r.carriers, 'carrierName', 'Carrier')),
+      card(cardHead('Late deliveries by warehouse', 'The 12 with the highest late rate.'), lateTable(r.warehouses, 'facilityName', 'Warehouse'))));
 }
 
 // ---------------------------------------------------------------- at risk
@@ -121,7 +122,7 @@ function atrisk(main) {
     ], rows, { rowClass: (o) => (o.daysOverdue > 0 ? 'warn' : ''), emptyText: 'No packages at risk.', maxHeight: '620px' }));
   }
   days.addEventListener('change', load);
-  mount(main, card(cardHead('At-risk packages', 'Late Delivery Detection: packages not delivered yet that are overdue or due soon, read from OrderStatusView.', days), out));
+  mount(main, card(cardHead('At-risk packages', 'Not delivered yet, and overdue or due soon.', days), out));
   load();
 }
 
@@ -135,13 +136,12 @@ function fulfil(main) {
   async function loadList() {
     const rows = await attempt(() => api.get('/api/ops/processing', 'Processing orders'));
     if (!rows) return mount(listBox, empty('Could not load.'));
-    mount(listBox, h('p', { class: 'muted small' }, `${rows.length} orders waiting, most urgent first. Click one to ship it.`), table([
+    mount(listBox, h('p', { class: 'muted small' }, `${rows.length} orders waiting`), table([
       { label: 'Order', render: (o) => `#${o.orderID}` },
-      { label: 'Tier', key: 'deliveryTier' },
-      { label: 'Waiting', align: 'right', render: (o) => `${o.daysWaiting} d` },
-      { label: 'Due', class: 'nowrap', render: (o) => fmtDate(o.estimatedDeliveryDate) },
-      { label: 'To', render: (o) => o.city },
-      { label: 'Items', render: (o) => h('span', { class: 'small' }, o.items) },
+      { label: 'Tier', class: 'nowrap', key: 'deliveryTier' },
+      { label: 'Due', class: 'nowrap', render: (o) => (o.estimatedDeliveryDate < ctx.state.lookups.today ? badge(fmtDate(o.estimatedDeliveryDate), 'red') : fmtDate(o.estimatedDeliveryDate)) },
+      { label: 'To', key: 'city' },
+      { label: 'Items', class: 'nowrap', render: (o) => h('span', { class: 'muted', title: o.items }, `${o.products} product${o.products > 1 ? 's' : ''} · ${o.units} unit${o.units > 1 ? 's' : ''}`) },
     ], rows, {
       onRow: (o) => { selected = o.orderID; loadDetail(); highlightRow(); },
       rowClass: (o) => (o.orderID === selected ? 'selected' : ''),
@@ -164,11 +164,11 @@ function fulfil(main) {
     const carrierSel = select(carriers.map((c) => ({ value: c.carrierID, label: `${c.carrierName} (${c.carrierType})` })));
     mount(detail, card(cardHead(`Ship order #${selected}`, `To ${r.order.city}, ${r.order.province}`),
       table([
-        { label: 'Product', key: 'productName' },
+        { label: 'Product', render: (l) => h('div', { class: 'with-pic' }, productPic(l, 'sm'), l.productName) },
         { label: 'Qty', align: 'right', key: 'quantity' },
-        { label: 'Units in all warehouses', align: 'right', render: (l) => num(l.unitsInAllWarehouses ?? 0) },
+        { label: 'In stock (all warehouses)', align: 'right', render: (l) => num(l.unitsInAllWarehouses ?? 0) },
       ], r.lines),
-      h('div', { class: 'muted small' }, 'Warehouses that hold enough of every product (relational division: NOT EXISTS a product they lack), closest first:'),
+      h('div', { class: 'muted small' }, 'Only warehouses that have every product are listed, closest first.'),
       r.warehouses.length
         ? h('div', { class: 'grid2' },
           field('Warehouse', whSel),
@@ -185,7 +185,7 @@ function fulfil(main) {
   }
 
   mount(main, h('div', { class: 'grid2', style: { alignItems: 'start', gridTemplateColumns: '1.3fr 1fr' } },
-    card(cardHead('Orders to fulfil', 'Processing orders: assembled at a warehouse with enough stock, then shipped.'), listBox),
+    card(cardHead('Orders to fulfil', 'Most urgent first. Pick one to ship it.'), listBox),
     detail));
   loadList().then(highlightRow);
   loadDetail();
@@ -217,7 +217,7 @@ function deliveries(main) {
       },
     ], rows, { emptyText: 'Nothing is out for delivery.', maxHeight: '640px' }));
   }
-  mount(main, card(cardHead('Record deliveries', 'Carrier updates: when a carrier confirms a package arrived, set its delivery date (UPDATE Orders).'), out));
+  mount(main, card(cardHead('Record deliveries', 'Mark a package delivered when the carrier confirms it arrived.'), out));
   load();
 }
 
@@ -251,7 +251,7 @@ function receive(main) {
         { label: 'Items', render: (s) => h('span', { class: 'small' }, s.items) },
       ], rows, { emptyText: 'Nothing in transit.', maxHeight: '620px' }));
   }
-  mount(main, card(cardHead('Receive stock', 'Inventory shipments still in transit. Receiving sets timeArrived; trg_inventory_shipment_arrive adds the units to the warehouse.'), out));
+  mount(main, card(cardHead('Receive stock', 'Tick the shipments that arrived; their units are added to the warehouse.'), out));
   load();
 }
 
@@ -288,12 +288,12 @@ function inventory(main) {
         stat('Low stock (1–4)', num(r.summary.lowStock)),
         h('div', { class: 'stat' }, h('div', { class: 'stat-label' }, 'Empty slots'), h('div', { class: 'row space' }, h('div', { class: 'stat-value' }, num(r.summary.emptySlots)), cleanup))),
       table([
-        { label: 'Product', render: (p) => h('div', {}, h('div', { class: 'strong' }, p.productName), h('div', { class: 'muted small' }, `#${p.productID} · ${p.category}`)) },
+        { label: 'Product', render: (p) => h('div', { class: 'with-pic' }, productPic(p, 'sm'), h('div', {}, h('div', { class: 'strong' }, p.productName), h('div', { class: 'muted small' }, `#${p.productID} · ${p.category}`))) },
         { label: 'Listing', render: (p) => badge(p.listingStatus) },
         { label: 'On the shelf', align: 'right', render: (p) => (p.quantityAvailable === 0 ? badge('0', 'red') : p.quantityAvailable < 5 ? badge(String(p.quantityAvailable), 'amber') : num(p.quantityAvailable)) },
         { label: 'On the way', align: 'right', render: (p) => (p.unitsOnTheWay ? num(p.unitsOnTheWay) : '–') },
       ], r.rows, { emptyText: 'No products match.', maxHeight: '560px' }));
   }
-  mount(main, card(cardHead('Warehouse inventory', 'Stock levels update automatically: shipping an order, receiving a shipment and refunds all change them through triggers.'), form, out));
+  mount(main, card(cardHead('Warehouse inventory', 'Updates automatically when orders ship, stock arrives or items are refunded.'), form, out));
   load();
 }

@@ -50,7 +50,7 @@ router.get('/order/:oid', route(async (req, { q, today }) => {
     WHERE o.orderID = ?`, [oid]);
   if (!rows.length) throw notFound(`Order ${oid} does not exist.`);
   const order = rows[0];
-  const lines = await q(`SELECT oc.productID, p.productName, oc.quantity
+  const lines = await q(`SELECT oc.productID, p.productName, p.category, p.brand, oc.quantity
                          FROM OrderContains oc JOIN Product p ON p.productID = oc.productID
                          WHERE oc.orderID = ? ORDER BY p.productName`, [oid]);
 

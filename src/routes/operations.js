@@ -154,7 +154,7 @@ router.get('/orders/:oid/warehouses', route(async (req, { q }) => {
   const order = await q('SELECT orderID, city, province, shipmentID FROM Orders WHERE orderID = ?', [oid]);
   if (!order.length) throw notFound(`Order ${oid} does not exist.`);
   const lines = await q(`
-    SELECT oc.productID, p.productName, oc.quantity,
+    SELECT oc.productID, p.productName, p.category, p.brand, oc.quantity,
            (SELECT SUM(i.quantityAvailable) FROM Inventory i JOIN Storage w ON w.facilityID = i.facilityID
             WHERE i.productID = oc.productID) AS unitsInAllWarehouses
     FROM OrderContains oc JOIN Product p ON p.productID = oc.productID
@@ -253,7 +253,7 @@ router.get('/inventory/:wid', route(async (req, { q }) => {
   if (term) { extra += ' AND (p.productName LIKE ? OR p.productID = ?)'; params.push(`%${term}%`, Number(term) || 0); }
   if (lowOnly) extra += ' AND i.quantityAvailable < 5';
   const rows = await q(`
-    SELECT p.productID, p.productName, p.category, p.listingStatus, i.quantityAvailable,
+    SELECT p.productID, p.productName, p.category, p.brand, p.listingStatus, i.quantityAvailable,
            COALESCE(inb.units, 0) AS unitsOnTheWay
     FROM Inventory i
     JOIN Product p ON p.productID = i.productID

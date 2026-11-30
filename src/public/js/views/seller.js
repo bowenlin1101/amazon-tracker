@@ -1,6 +1,7 @@
 // Seller view: listings with order statistics, posting and removing
 // listings, price changes, and restocking from factories.
 import { api, qs } from '../api.js';
+import { productPic } from '../art.js';
 import {
   h, mount, money, num, fmtDate, fmtDateTime, badge, toast, attempt, card, cardHead, loading, empty,
   field, input, select, formData, table, sectionNav, picker, barChart, stat,
@@ -61,13 +62,11 @@ function listings(main) {
   function drawTable() {
     const rows = statusFilter.value === 'all' ? L : L.filter((l) => l.listingStatus === statusFilter.value);
     mount(tableBox, table([
-      { label: 'Product', render: (l) => h('div', {}, h('div', { class: 'strong' }, l.productName), h('div', { class: 'muted small' }, `#${l.productID} · ${l.category} · listed ${fmtDate(l.listingDate)}`)) },
+      { label: 'Product', render: (l) => h('div', { class: 'with-pic' }, productPic(l, 'sm'), h('div', {}, h('div', { class: 'strong' }, l.productName), h('div', { class: 'muted small' }, `${l.category} · listed ${fmtDate(l.listingDate)}`))) },
       { label: 'Status', render: (l) => badge(l.listingStatus === 'Active' ? 'Active' : 'Inactive') },
       { label: 'Price', align: 'right', render: (l) => money(l.listingPrice) },
-      { label: 'Times ordered', align: 'right', render: (l) => num(l.timesOrdered) },
-      { label: 'Units sold', align: 'right', render: (l) => num(l.unitsSold) },
-      { label: 'Net revenue', align: 'right', render: (l) => money(l.netRevenue) },
-      { label: 'Last ordered', render: (l) => fmtDate(l.lastOrdered) },
+      { label: 'Orders', align: 'right', render: (l) => num(l.timesOrdered) },
+      { label: 'Revenue', align: 'right', render: (l) => money(l.netRevenue) },
       { label: 'In stock', align: 'right', render: (l) => num(l.unitsInStock) },
       {
         label: '', render: (l) => h('button', {
@@ -88,14 +87,13 @@ function listings(main) {
   drawTable();
 
   mount(main,
-    card(cardHead('How often your products are ordered', 'Supplier Order History: orders containing your products, month by month.'),
+    card(cardHead('How often your products are ordered', 'Orders per month'),
       h('div', { class: 'stats' },
         stat('Listings', `${active.length} active`, `${L.length - active.length} removed`),
-        stat('Times ordered', num(totals.orders)),
-        stat('Units sold', num(totals.units)),
-        stat('Net revenue', money(totals.revenue), 'after refunds')),
+        stat('Orders', num(totals.orders), `${num(totals.units)} units`),
+        stat('Revenue', money(totals.revenue), 'after refunds')),
       barChart(data.monthly, { label: (m) => m.month.slice(2), value: (m) => m.orders, format: (v) => `${v} orders` })),
-    card(cardHead('Your listings', 'Remove a listing to stop orders for it (it stays in past orders); relist to sell it again.', statusFilter), tableBox));
+    card(cardHead('Your listings', null, statusFilter), tableBox));
 }
 
 // ---------------------------------------------------------------- post
@@ -118,7 +116,21 @@ function post(main) {
   field('Brand', input({ name: 'brand', maxlength: 100, placeholder: 'optional' })),
   field('Price (CAD)', input({ name: 'listingPrice', type: 'number', min: '0.01', step: '0.01', required: true, placeholder: '18.99' })),
   h('div', { class: 'row', style: { alignItems: 'flex-end' } }, h('button', { class: 'btn primary', type: 'submit' }, 'Post listing')));
-  mount(main, card(cardHead('Post a product listing', 'The row is inserted through the ActiveProductCatalog view (WITH CHECK OPTION), so it is Active as soon as it is posted. Restock it so customers can buy it.'), form));
+  // live preview of how customers will see it
+  const preview = h('div', {});
+  function drawPreview() {
+    const f = formData(form);
+    const name = f.productName || 'Your product';
+    mount(preview, h('article', { class: 'product' },
+      productPic({ productName: name, category: f.category, brand: f.brand || data.supplier.supplierName }, 'lg'),
+      h('div', { class: 'product-name' }, f.listingName || name),
+      h('div', { class: 'product-meta' }, `by ${data.supplier.supplierName}`),
+      h('div', { class: 'product-foot' }, h('span', { class: 'price' }, money(Number(f.listingPrice) || 0)))));
+  }
+  form.addEventListener('input', drawPreview);
+  drawPreview();
+  mount(main, card(cardHead('Post a listing', 'It goes on sale right away. Restock it so customers can buy it.'),
+    h('div', { class: 'listing-preview' }, h('div', {}, h('div', { class: 'field-label' }, 'Preview'), preview), form)));
 }
 
 // ---------------------------------------------------------------- prices
@@ -131,7 +143,7 @@ function prices(main) {
     const p = Number(pct.value) || 0;
     const rows = data.listings.filter((l) => l.listingStatus === 'Active' && l.category === cat.value);
     mount(preview, table([
-      { label: 'Product', key: 'productName' },
+      { label: 'Product', render: (l) => h('div', { class: 'with-pic' }, productPic(l, 'xs'), l.productName) },
       { label: 'Current price', align: 'right', render: (l) => money(l.listingPrice) },
       { label: 'New price', align: 'right', render: (l) => money(Math.round(l.listingPrice * (1 + p / 100) * 100) / 100) },
     ], rows, { emptyText: `You have no Active ${cat.value} listings.` }));
@@ -150,7 +162,7 @@ function prices(main) {
       prices(main);
     },
   }, field('Category', cat), field('Change by %', pct, '-50 to +100'), h('div', { class: 'filters-actions' }, h('button', { class: 'btn', type: 'submit' }, 'Apply to all')));
-  mount(main, card(cardHead('Change prices', 'Raise or lower every Active listing in a category at once (one UPDATE of many rows).'), form, preview));
+  mount(main, card(cardHead('Change prices', 'Raise or lower every active listing in a category at once.'), form, preview));
 }
 
 // ---------------------------------------------------------------- restock
@@ -173,7 +185,12 @@ function restock(main) {
     const f = factories.find((x) => String(x.facilityID) === factorySel.value);
     mount(factoryInfo, f ? `${f.city}, ${f.country} · lead time ${f.productionLeadTime} days · ${num(f.unitsAtFactory)} units already at the factory` : '');
   }
-  productSel.addEventListener('change', loadFactories);
+  const restockPic = h('div', {});
+  const drawRestockPic = () => {
+    const l = active.find((x) => String(x.productID) === productSel.value);
+    mount(restockPic, l ? h('div', { class: 'col' }, productPic(l, 'lg'), h('div', { class: 'strong' }, l.productName), h('div', { class: 'muted small' }, `${num(l.unitsInStock)} in stock · ${num(l.timesOrdered)} orders`)) : null);
+  };
+  productSel.addEventListener('change', () => { drawRestockPic(); loadFactories(); });
   factorySel.addEventListener('change', showFactory);
 
   const form = h('form', {
@@ -232,8 +249,9 @@ function restock(main) {
   }
 
   mount(main,
-    card(cardHead('Restock a product', 'Supplier Restocking: buying from a factory records a SourcingPurchase (a trigger adds the units to the factory\'s stock); shipping creates an InventoryShipment (a trigger takes them out of the factory). Operations receives it at the warehouse.'), form),
-    card(cardHead('Restock history', 'Purchases and deliveries of your products. Filter by product or date range.'), filters, history));
+    card(cardHead('Restock a product', 'Buy units from a factory and send them to a warehouse. Operations receives them when they arrive.'), h('div', { class: 'listing-preview' }, restockPic, form)),
+    card(cardHead('Restock history'), filters, history));
+  drawRestockPic();
   loadFactories();
   loadHistory();
 }

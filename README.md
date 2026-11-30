@@ -68,7 +68,7 @@ see that the action worked.
 | 3 | Buyer | **Order history** with date, status and product filters | Query | Joins over 5 tables, `GROUP BY`, `HAVING` (fully refunded), `EXISTS`, `CASE` status | List and filters |
 | 4 | Buyer | **Refund** chosen units or the whole order | INSERT | `INSERT … SELECT` with correlated subqueries; triggers validate it and restock the warehouse | Order shows "Partly refunded" / "Refunded" with amounts; stock rises in Operations › Inventory |
 | 5 | Buyer | **Track a package** by order ID or tracking number | Query | `LEFT JOIN` ×3, `CASE` | Status steps, carrier, warehouse |
-| 6 | Buyer | **Recommendations** | Query | `IN` subquery, correlated `NOT EXISTS`, `GROUP BY`, date arithmetic | Product cards |
+| 6 | Buyer | **Recommendations** ("For you") | Query | `IN` subquery, correlated `NOT EXISTS`, `GROUP BY`, date arithmetic | Product cards |
 | 7 | Buyer | **Saved addresses:** add / remove | INSERT, DELETE | Correlated count of orders that used each address; the primary key blocks duplicates | Address list |
 | 8 | Seller | **Listings and supplier order history** | Query | 3 aggregated derived tables (sales, refunds, stock) joined to Product; monthly `GROUP BY` | Table and chart |
 | 9 | Seller | **Post a listing** | INSERT through the view | Insert into `ActiveProductCatalog` (`WITH CHECK OPTION`) | Appears in My listings and in Buyer search |
@@ -105,7 +105,7 @@ The database's own rules are also shown as messages:
    warehouses holding every product. Ship it: tracking shows Shipped, and
    **Show SQL** shows the INSERT, the UPDATE and the trigger's work.
 3. **Operations › Record deliveries.** Mark it delivered, then go to
-   **Buyer › My orders** and refund one unit. It shows Partly refunded.
+   **Buyer › My orders** and use **Refund** on it to refund one unit. It shows Partly refunded.
 4. **Seller.** Post a listing, find it in Buyer search, then remove it and
    show it disappear. Restock a product, then **Operations › Receive stock**.
 5. **Operations › Sales reports** with a province filter, then
