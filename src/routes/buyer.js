@@ -347,15 +347,18 @@ router.post('/:cid/orders/:oid/refunds', route(async (req, { q, tx, today }) => 
 // ---------------------------------------------------------------- recommendations
 // Recommended items: best sellers in the categories this customer buys from
 // that they have never ordered, and best sellers among customers in their
-// province over the last 90 days.
+// province over the last 90 days. Only products in stock are suggested.
 router.get('/:cid/recommendations', route(async (req, { q, today }) => {
   const cid = int(req.params.cid, 'Customer ID');
   await requireCustomer(q, cid);
   const fromHistory = await q(`
-    SELECT p.productID, p.productName, p.category, p.listingPrice, SUM(oc.quantity) AS unitsSold
+    SELECT p.productID, p.productName, p.category, p.listingPrice, SUM(oc.quantity) AS unitsSold,
+           MAX(av.available) AS available
     FROM ActiveProductCatalog p
     JOIN OrderContains oc ON oc.productID = p.productID
-    WHERE p.category IN (SELECT p2.category
+    JOIN (${AVAILABLE_SQL}) AS av ON av.productID = p.productID
+    WHERE av.available > 0
+      AND p.category IN (SELECT p2.category
                          FROM Orders o2
                          JOIN OrderContains oc2 ON oc2.orderID = o2.orderID
                          JOIN Product p2        ON p2.productID = oc2.productID
@@ -368,11 +371,14 @@ router.get('/:cid/recommendations', route(async (req, { q, today }) => {
     LIMIT 6`, [cid, cid]);
   const nearby = await q(`
     SELECT p.productID, p.productName, p.category, p.listingPrice,
-           COUNT(DISTINCT o.orderID) AS ordersNearby, MIN(o.province) AS province
+           COUNT(DISTINCT o.orderID) AS ordersNearby, MIN(o.province) AS province,
+           MAX(av.available) AS available
     FROM Orders o
     JOIN OrderContains oc ON oc.orderID = o.orderID
     JOIN ActiveProductCatalog p ON p.productID = oc.productID
-    WHERE o.orderDate >= DATE_SUB(?, INTERVAL 90 DAY)
+    JOIN (${AVAILABLE_SQL}) AS av ON av.productID = p.productID
+    WHERE av.available > 0
+      AND o.orderDate >= DATE_SUB(?, INTERVAL 90 DAY)
       AND o.province IN (SELECT a.province FROM CustomerAddress a WHERE a.customerID = ?)
       AND o.customerID <> ?
     GROUP BY p.productID, p.productName, p.category, p.listingPrice

@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Package Tracker – SE3309 Group 15</title>
+  <link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M12 2 3 6.5v11L12 22l9-4.5v-11L12 2Zm0 2.2 6.6 3.3L12 10.8 5.4 7.5 12 4.2ZM5 9.1l6 3v7.6l-6-3V9.1Zm8 10.6v-7.6l6-3v7.6l-6 3Z"/></svg>
+      </span>
+      <div>
+        <div class="brand-name">Package Tracker</div>
+        <div class="brand-sub">SE3309 · Group 15</div>
+      </div>
+    </div>
+    <nav class="tabs" id="tabs">
+      <a href="#/buyer" data-view="buyer">Buyer</a>
+      <a href="#/seller" data-view="seller">Seller</a>
+      <a href="#/ops" data-view="ops">Operations</a>
+      <a href="#/map" data-view="map">Map</a>
+    </nav>
+    <div class="top-actions">
+      <span class="today" id="today" title="The data is a snapshot taken on this day">Today: …</span>
+      <button class="btn ghost small" id="resetBtn" title="Reload the database from the dump">Reset demo data</button>
+      <button class="btn small" id="sqlToggle">Show SQL <span class="count" id="sqlCount">0</span></button>
+    </div>
+  </header>
+
+  <main id="app"></main>
+
+  <aside class="sqlpanel" id="sqlPanel" aria-label="SQL that ran">
+    <div class="sqlpanel-head">
+      <div><strong>SQL that ran</strong><div class="muted small">Most recent request first</div></div>
+      <div class="row gap-s">
+        <button class="btn ghost small" id="sqlClear">Clear</button>
+        <button class="btn ghost small" id="sqlClose" aria-label="Close">✕</button>
+      </div>
+    </div>
+    <div class="sqlpanel-body" id="sqlBody"></div>
+  </aside>
+
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+
+  <script src="/vendor/leaflet/leaflet.js"></script>
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>
